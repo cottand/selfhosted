@@ -40,33 +40,30 @@ moved {
   to   = cloudflare_dns_record.vault
 }
 
-resource "cloudflare_dns_record" "tailscale_cnames" {
-  // we want vault to remain manual
-  for_each = toset([
-    "consul",
-    "nomad",
-  ])
-  zone_id  = local.zoneIds["com"]
-  name     = each.value
-  type     = "CNAME"
-  content  = "${each.value}.golden-dace.ts.net"
-  ttl      = 60
-  comment  = "tf managed"
-  proxied  = false
+module "tailscale_service_consul" {
+  source = "../modules/cloudlfare-dns-to-tailscaile-service"
+
+  cloudflare_zone_id = local.zoneIds["com"]
+
+  tailscale_service_name = "svc:consul"
+  cloudflare_dns_name = "consul"
 }
 
-resource "cloudflare_dns_record" "tailscale_traefik_cname" {
-  // we want vault to remain manual
-  zone_id  = local.zoneIds["com"]
-  name     = "*.i"
-  type     = "CNAME"
-  content  = "traefik.golden-dace.ts.net"
-  ttl      = 60
-  comment  = "tf managed"
-  proxied  = false
+module "tailscale_service_nomad" {
+  source = "../modules/cloudlfare-dns-to-tailscaile-service"
+
+  cloudflare_zone_id = local.zoneIds["com"]
+
+  tailscale_service_name = "svc:nomad"
+  cloudflare_dns_name = "nomad"
 }
 
-moved {
-  from = cloudflare_record.tailscale_cnames
-  to   = cloudflare_dns_record.tailscale_cnames
+module "tailscale_service_traefik" {
+  source = "../modules/cloudlfare-dns-to-tailscaile-service"
+
+  cloudflare_zone_id = local.zoneIds["com"]
+
+  tailscale_service_name = "svc:traefik"
+  cloudflare_dns_name = "*.i"
 }
+

@@ -18,7 +18,7 @@ terraform {
     }
     tailscale = {
       source  = "tailscale/tailscale"
-      version = "0.23.0"
+      version = "0.30.0"
     }
     b2 = {
       source  = "Backblaze/b2"

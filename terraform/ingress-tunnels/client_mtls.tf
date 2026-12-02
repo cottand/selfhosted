@@ -15,8 +15,8 @@ locals {
     "papra",
     "mealie",
     "immich",
-    "home",
-    "upload-slotcars",
+    # "home",
+    # "upload-slotcars",
   ])
 
 
