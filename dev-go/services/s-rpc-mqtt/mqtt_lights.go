@@ -30,6 +30,8 @@ var lights = []lightDef{
 	{id: "plug106"},
 	{id: "rgb105", dimmable: true},
 	{id: "rgb108", dimmable: true},
+	{id: "plugL1"},
+	{id: "plugL2"},
 }
 
 type shellyOutputStatusResponse struct {

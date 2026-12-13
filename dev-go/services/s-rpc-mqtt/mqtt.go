@@ -82,7 +82,8 @@ func (ls *leaderState) run(ctx context.Context) {
 	}
 }
 
-const buttonTopic = "94:b2:16:1d:c1:ed"
+const topButtonTopic = "94:b2:16:1d:c1:ed"
+const lowButtonTopic = "94:b2:16:1d:81:29"
 
 func newMqtt(ctx context.Context, brokerAddr string, clientID string) (*mqttScaffold, error) {
 	u, err := url.Parse(brokerAddr)
@@ -109,7 +110,8 @@ func newMqtt(ctx context.Context, brokerAddr string, clientID string) (*mqttScaf
 		OnConnectionUp: func(cm *autopaho.ConnectionManager, connAck *paho.Connack) {
 			if _, err := cm.Subscribe(ctx, &paho.Subscribe{
 				Subscriptions: []paho.SubscribeOptions{
-					{Topic: buttonTopic, QoS: 1},
+					{Topic: topButtonTopic, QoS: 1},
+					{Topic: lowButtonTopic, QoS: 1},
 					{Topic: lightEventsTopic, QoS: 1},
 				},
 			}); err != nil {
@@ -126,7 +128,7 @@ func newMqtt(ctx context.Context, brokerAddr string, clientID string) (*mqttScaf
 			ClientID: clientID,
 			OnPublishReceived: []func(paho.PublishReceived) (bool, error){
 				func(pr paho.PublishReceived) (bool, error) {
-					if pr.Packet.Topic == buttonTopic {
+					if pr.Packet.Topic == topButtonTopic || pr.Packet.Topic == lowButtonTopic {
 						if scaffold.leader.isLeader.Load() {
 							go scaffold.handleButtonEvent(pr.Packet)
 						}

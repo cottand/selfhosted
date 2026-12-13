@@ -57,7 +57,7 @@ func (r *mqttScaffold) handleButtonEvent(packet *paho.Publish) {
 
 	button := event.ServiceData.Button
 	slog.InfoContext(ctx, "BLE event", "button", button)
-	buttonEvent.With(prometheus.Labels{"button": fmt.Sprintf("[%d, %d, %d, %d]", button[0], button[1], button[2], button[3])}).Inc()
+	buttonEvent.With(prometheus.Labels{"topic": packet.Topic, "button": fmt.Sprintf("[%d, %d, %d, %d]", button[0], button[1], button[2], button[3])}).Inc()
 
 	toggle := func(ids ...string) {
 		for _, id := range ids {
@@ -69,39 +69,58 @@ func (r *mqttScaffold) handleButtonEvent(packet *paho.Publish) {
 		}
 	}
 
-	// double press of the 1st button
-	if button[0] == 2 {
-		toggle("plug103", "plug104", "plug106")
+	if packet.Topic == topButtonTopic {
+		// double press of the 1st button
+		if button[0] == 2 {
+			toggle("plug103", "plug104", "plug106")
+		}
+
+		// single press of the 1st button
+		if button[0] == 1 {
+			toggle("plug103")
+		}
+
+		// short press of the 2nd button
+		if button[1] == 254 {
+			toggle("plug104")
+		}
+
+		// short press of the 3rd button
+		if button[2] == 254 {
+			toggle("plug106")
+		}
+
+		// single press of the 4th button
+		if button[3] == 1 {
+			toggle(aquariumLights...)
+		}
+
+		// double press of the 4th button
+		if button[3] == 2 {
+			for _, id := range aquariumLights {
+				go func() {
+					if err := r.aquariumLightsDoublePress(ctx, id); err != nil {
+						slog.ErrorContext(ctx, "could not handle double press", "id", id, "err", err)
+					}
+				}()
+			}
+		}
 	}
 
-	// single press of the 1st button
-	if button[0] == 1 {
-		toggle("plug103")
-	}
+	if packet.Topic == lowButtonTopic {
+		// double press of the 1st button
+		if button[0] == 2 {
+			toggle("plugL1", "plugL2")
+		}
 
-	// short press of the 2nd button
-	if button[1] == 254 {
-		toggle("plug104")
-	}
+		// single press of the 1st button
+		if button[0] == 1 {
+			toggle("plugL1")
+		}
 
-	// short press of the 3rd button
-	if button[2] == 254 {
-		toggle("plug106")
-	}
-
-	// single press of the 4th button
-	if button[3] == 1 {
-		toggle(aquariumLights...)
-	}
-
-	// double press of the 4th button
-	if button[3] == 2 {
-		for _, id := range aquariumLights {
-			go func() {
-				if err := r.aquariumLightsDoublePress(ctx, id); err != nil {
-					slog.ErrorContext(ctx, "could not handle double press", "id", id, "err", err)
-				}
-			}()
+		// short press of the 2nd button
+		if button[1] == 254 {
+			toggle("plugL2")
 		}
 	}
 }
