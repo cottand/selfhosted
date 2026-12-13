@@ -25,6 +25,15 @@ const (
 //go:embed floorplan.svg
 var floorplanSVG []byte
 
+//go:embed floorplan-ground.svg
+var groundFloorplanSVG []byte
+
+// groundFloorLights are shown on the ground floor plan, every other light on the first floor
+var groundFloorLights = map[string]bool{
+	"plugL1": true,
+	"plugL2": true,
+}
+
 type light struct {
 	ID       string
 	Dimmable bool
@@ -53,7 +62,8 @@ func (l light) Pressed() string { return strconv.FormatBool(l.On) }
 func (s *scaffold) MakeHTTPHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.home)
-	mux.HandleFunc("GET /floorplan.svg", floorplan)
+	mux.HandleFunc("GET /floorplan.svg", svg(floorplanSVG))
+	mux.HandleFunc("GET /floorplan-ground.svg", svg(groundFloorplanSVG))
 	mux.HandleFunc("POST /lights/{id}", s.setLight)
 	mux.HandleFunc("GET /lights/events", s.lightEvents)
 	return mux
@@ -64,13 +74,27 @@ func (s *scaffold) home(writer http.ResponseWriter, request *http.Request) {
 	if err != nil {
 		slog.ErrorContext(request.Context(), "failed to list lights", "err", terrors.Propagate(err))
 	}
-	render(writer, request, Home(lights, err != nil, s.roomTemp(request.Context())))
+	first, ground := byFloor(lights)
+	render(writer, request, Home(first, ground, err != nil, s.roomTemp(request.Context())))
 }
 
-func floorplan(writer http.ResponseWriter, _ *http.Request) {
-	writer.Header().Set("Content-Type", "image/svg+xml")
-	writer.Header().Set("Cache-Control", "public, max-age=3600")
-	_, _ = writer.Write(floorplanSVG)
+func byFloor(lights []light) (first, ground []light) {
+	for _, l := range lights {
+		if groundFloorLights[l.ID] {
+			ground = append(ground, l)
+		} else {
+			first = append(first, l)
+		}
+	}
+	return first, ground
+}
+
+func svg(content []byte) http.HandlerFunc {
+	return func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "image/svg+xml")
+		writer.Header().Set("Cache-Control", "public, max-age=3600")
+		_, _ = writer.Write(content)
+	}
 }
 
 func (s *scaffold) fetchLights(ctx context.Context) ([]light, error) {

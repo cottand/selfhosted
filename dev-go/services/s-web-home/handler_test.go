@@ -224,13 +224,22 @@ func TestRenderLightEvent(t *testing.T) {
 	}
 }
 
-func TestFloorplan(t *testing.T) {
-	recorder := httptest.NewRecorder()
-	(&scaffold{}).MakeHTTPHandler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/floorplan.svg", nil))
+func TestFloorplans(t *testing.T) {
+	for _, path := range []string{"/floorplan.svg", "/floorplan-ground.svg"} {
+		recorder := httptest.NewRecorder()
+		(&scaffold{}).MakeHTTPHandler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
 
-	assert.Equal(t, http.StatusOK, recorder.Code)
-	assert.Equal(t, "image/svg+xml", recorder.Header().Get("Content-Type"))
-	assert.Contains(t, recorder.Body.String(), "<svg")
+		assert.Equal(t, http.StatusOK, recorder.Code, path)
+		assert.Equal(t, "image/svg+xml", recorder.Header().Get("Content-Type"), path)
+		assert.Contains(t, recorder.Body.String(), "<svg", path)
+	}
+}
+
+func TestLightsAreSplitByFloor(t *testing.T) {
+	first, ground := byFloor([]light{{ID: "plug103"}, {ID: "plugL1"}, {ID: "rgb105"}, {ID: "plugL2"}})
+
+	assert.Equal(t, []light{{ID: "plug103"}, {ID: "rgb105"}}, first)
+	assert.Equal(t, []light{{ID: "plugL1"}, {ID: "plugL2"}}, ground)
 }
 
 func postLight(t *testing.T, id string, rowOnly bool) (*http.Response, string) {

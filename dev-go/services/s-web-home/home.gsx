@@ -1,6 +1,6 @@
 package module
 
-component Home(lights []light, listFailed bool, roomTemp string) {
+component Home(firstFloor []light, groundFloor []light, listFailed bool, roomTemp string) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -32,11 +32,33 @@ component Home(lights []light, listFailed bool, roomTemp string) {
 					padding: 2rem 1rem;
 					-webkit-font-smoothing: antialiased;
 				}
+				header {
+					display: flex;
+					align-items: center;
+					justify-content: space-between;
+					gap: 0.5rem;
+					margin-bottom: 1.5rem;
+				}
 				h1 {
 					font-size: 1.1rem;
 					font-weight: 600;
 					letter-spacing: 0.02em;
-					margin: 0 0 1.5rem;
+					margin: 0;
+				}
+				h1 .label {
+					margin-left: 0.5rem;
+					font-weight: 400;
+				}
+				#floor-toggle {
+					font: inherit;
+					font-size: 0.85rem;
+					color: var(--text);
+					padding: 0.35rem 0.8rem;
+					border-radius: 1rem;
+					background: var(--card);
+					border: 1px solid var(--line);
+					box-shadow: 0 1px 2px var(--line);
+					cursor: pointer;
 				}
 				.room {
 					display: flex;
@@ -182,6 +204,9 @@ component Home(lights []light, listFailed bool, roomTemp string) {
 						aspect-ratio: 1094 / 800;
 						background: url("/floorplan.svg") center / contain no-repeat;
 					}
+					.plan[data-floor="ground"] {
+						background-image: url("/floorplan-ground.svg");
+					}
 					.room {
 						position: absolute;
 						left: 47%;
@@ -225,25 +250,60 @@ component Home(lights []light, listFailed bool, roomTemp string) {
 						left: 89.6%;
 						top: 70%;
 					}
+					#light-plugL1 {
+						left: 36.6%;
+						top: 81%;
+					}
+					#light-plugL2 {
+						left: 87.8%;
+						top: 78.5%;
+					}
 				}
 			</style>
 		</head>
 		<body>
-			<h1>Home</h1>
+			<header>
+				<h1>Home<span class="label" id="floor-name">First floor</span></h1>
+				<button type="button" id="floor-toggle" hidden>↓ Ground floor</button>
+			</header>
 			{ if listFailed {
 				<p>Could not load lights.</p>
 			} }
 			<p id="light-error" role="alert" hidden></p>
-			<div class="plan">
+			<div class="plan" data-floor="first">
 				<div class="room">
 					<strong id={roomTempID}>{roomTemp}</strong>
 					<span class="label">Room</span>
 				</div>
-				{ for _, l := range lights {
+				{ for _, l := range firstFloor {
+					<LightRow l={l}/>
+				} }
+			</div>
+			<div class="plan" data-floor="ground" hidden>
+				{ for _, l := range groundFloor {
 					<LightRow l={l}/>
 				} }
 			</div>
 			<script>
+				const floorToggle = document.getElementById("floor-toggle");
+
+				function showFloor(floor) {
+					for (const plan of document.querySelectorAll(".plan")) {
+						plan.hidden = plan.dataset.floor !== floor;
+					}
+					const ground = floor === "ground";
+					document.getElementById("floor-name").textContent = ground ? "Ground floor" : "First floor";
+					floorToggle.textContent = ground ? "↑ First floor" : "↓ Ground floor";
+				}
+
+				floorToggle.addEventListener("click", () => {
+					const floor = location.hash === "#ground" ? "first" : "ground";
+					history.replaceState(null, "", floor === "ground" ? "#ground" : location.pathname);
+					showFloor(floor);
+				});
+				showFloor(location.hash === "#ground" ? "ground" : "first");
+				floorToggle.hidden = false;
+
 				let draggedRow = null;
 				let pendingRow = null;
 
