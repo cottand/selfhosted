@@ -35,5 +35,8 @@ in
     ./cloudreve.nix
     ./mealie.nix
     ./mqttui.nix
+    ./affine.nix
+    ./hermes.nix
+    ./ave.nix
   ];
 }

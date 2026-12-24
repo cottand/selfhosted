@@ -1,0 +1,48 @@
+name: bump-ave
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bump ave image version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the latest commit whose image was published, so the tag is known to exist
+          SHA=$(gh run list -R cottand/ave -w image -b main -e push -s success -L 1 --json headSha -q '.[0].headSha')
+          if [ -z "$SHA" ]; then
+            echo "no successful image build found in cottand/ave" >&2
+            exit 1
+          fi
+          VERSION=${SHA::7}
+          sed -i -E "s/^  version = \".*\";/  version = \"$VERSION\";/" jobs/ave.nix
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Commit and push
+        id: commit
+        run: |
+          if git diff --quiet jobs/ave.nix; then
+            echo "ave already at $VERSION"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "bump ave to $VERSION" -m "https://github.com/cottand/ave/commit/$VERSION"
+          git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # pushes made with the workflow token do not trigger push workflows
+      - name: Trigger main
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run main.yml --ref master

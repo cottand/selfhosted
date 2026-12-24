@@ -42,6 +42,8 @@ let
   mkTask =
     { name
     , device
+      # stable name under /dev/v4l/by-id, as /dev/videoN can change on USB re-enumeration
+    , camera
     , connString ? "ffmpeg:device?video=/dev/video0&input_format=mjpeg&video_size=1024x576&framerate=30#video=h264"
     , ...
     }: {
@@ -53,44 +55,12 @@ let
         privileged = true;
         ports = [ "web" "webrtc" ];
         volumes = [ "local/go2rtc.yaml:/config/go2rtc.yaml" ];
-        mounts = [
-          {
-            type = "bind";
-            source = "/dev/video0";
-            target = "/dev/video0";
-            readonly = false;
-          }
-          {
-            type = "bind";
-            source = "/dev/video1";
-            target = "/dev/video1";
-            readonly = false;
-          }
-          {
-            type = "bind";
-            source = "/dev/video2";
-            target = "/dev/video2";
-            readonly = false;
-          }
-          {
-            type = "bind";
-            source = "/dev/video3";
-            target = "/dev/video3";
-            readonly = false;
-          }
-          {
-            type = "bind";
-            source = "/dev/video4";
-            target = "/dev/video4";
-            readonly = false;
-          }
-          {
-            type = "bind";
-            source = "/dev/video5";
-            target = "/dev/video5";
-            readonly = false;
-          }
-        ];
+        mounts = [{
+          type = "bind";
+          source = "/dev/v4l/by-id/${camera}-video-index0";
+          target = "/dev/video0";
+          readonly = false;
+        }];
       };
 
       resources = {
@@ -242,6 +212,7 @@ in
       task."${name}-tall" = mkTask {
         name = "${name}-tall";
         device = "046d/usb/094c";
+        camera = "usb-046d_Brio_100_2605ZBU24WG8";
         connString = "ffmpeg:device?video=/dev/video0&input_format=mjpeg&video_size=1920x1080&framerate=30#video=h264";
       };
     };
@@ -273,7 +244,8 @@ in
       task."${name}-short" = mkTask {
         name = "${name}-short";
         device = "046d/usb/0825";
-        connString = "ffmpeg:device?video=/dev/video4&input_format=mjpeg&video_size=1280x960&framerate=30#video=h264";
+        camera = "usb-046d_C270_HD_WEBCAM_200901010001";
+        connString = "ffmpeg:device?video=/dev/video0&input_format=mjpeg&video_size=1280x960&framerate=30#video=h264";
       };
     };
 

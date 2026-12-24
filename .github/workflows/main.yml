@@ -93,6 +93,26 @@ jobs:
               s.write("\n```\n")
               s.write("</details>\n\n")
 
+      - name: Get Nomad deployer token
+        id: vault-get-nomad-deployer-token
+        uses: hashicorp/vault-action@v4
+        with:
+          url: ${{ env.VAULT_ADDR }}
+          role: actions-deployer
+          path: jwt-github
+          method: jwt
+          jwtGithubAudience: sigstore
+          caCertificate: ${{ steps.read_ca.outputs.CA_BASE_64 }}
+          # must match TF config for path
+          secrets: |
+            /nomad/creds/actions-job-deployer secret_id | NOMAD_TOKEN ;
+
+      - name: Deploy ave
+        env:
+          NOMAD_TOKEN: ${{ steps.vault-get-nomad-deployer-token.outputs.NOMAD_TOKEN }}
+        run: |
+          nix-nomad run ave
+
   populate-cache:
     strategy:
       matrix:

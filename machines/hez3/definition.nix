@@ -36,6 +36,14 @@
       hostPath = "/seaweed-worker.d";
       readOnly = false;
     };
+    hostVolumes."hermes" = {
+      hostPath = "/hermes.d";
+      readOnly = false;
+    };
+    hostVolumes."ave" = {
+      hostPath = "/ave.d";
+      readOnly = false;
+    };
   };
   services.nomad.settings = {
     client.meta.controlPlane = "true";

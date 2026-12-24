@@ -29,3 +29,11 @@ module "bucket-mealie" {
   vault_secret_path_for_b2_creds = "nomad/job/mealie/b2"
   bucket_encryption = true
 }
+
+module "bucket-affine" {
+  source = "../modules/b2-bucket"
+
+  b2_bucket_name                 = "cottand-affine"
+  vault_secret_path_for_b2_creds = "nomad/job/affine/b2"
+  bucket_encryption              = true
+}

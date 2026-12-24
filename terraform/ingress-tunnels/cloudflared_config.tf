@@ -14,6 +14,9 @@ locals {
         "fish",
         "web",
         "home",
+        "notes",
+        "hermes",
+        "ave",
         "upload-slotcars",
         # "share",
       ]
