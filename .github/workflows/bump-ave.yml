@@ -8,6 +8,8 @@ permissions:
   id-token: write
 
 env:
+  ATTIC_SERVER: "https://attic.tfk.nd/"
+  ATTIC_CACHE: "default"
   NOMAD_ADDR: "https://nomad.dcotta.com"
   VAULT_ADDR: "https://vault.dcotta.com:8200/"
 
