@@ -5,10 +5,14 @@ on:
 
 permissions:
   contents: write
-  actions: write
+  id-token: write
+
+env:
+  NOMAD_ADDR: "https://nomad.dcotta.com"
+  VAULT_ADDR: "https://vault.dcotta.com:8200/"
 
 jobs:
-  bump:
+  bump-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +32,6 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Commit and push
-        id: commit
         run: |
           if git diff --quiet jobs/ave.nix; then
             echo "ave already at $VERSION"
@@ -38,11 +41,41 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "bump ave to $VERSION" -m "https://github.com/cottand/ave/commit/$VERSION"
           git push
-          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
-      # pushes made with the workflow token do not trigger push workflows
-      - name: Trigger main
-        if: steps.commit.outputs.pushed == 'true'
+      - name: Read CA
+        id: read_ca
+        shell: bash
+        run: |
+          echo 'CA_BASE_64<<EOF' >> $GITHUB_OUTPUT
+          cat certs/root_2024_ca.crt | base64 >> $GITHUB_OUTPUT
+          echo 'EOF' >> $GITHUB_OUTPUT
+
+      - uses: ./.github/actions/setup-build-env
+        name: Set up build env
+        with:
+          tailscale_oauth_clientsecret: ${{ secrets.TAILSCALE_OAUTH_CLIENTSECRET }}
+
+      - parallel:
+        - name: Install Nomad
+          run: |
+            nix profile add .#pkgs.nomad .#pkgs.nix-nomad
+
+        - name: Get Nomad token
+          id: vault-get-nomad-token
+          uses: hashicorp/vault-action@v4
+          with:
+            url: ${{ env.VAULT_ADDR }}
+            role: actions-deployer
+            path: jwt-github
+            method: jwt
+            jwtGithubAudience: sigstore
+            caCertificate: ${{ steps.read_ca.outputs.CA_BASE_64 }}
+            # must match TF config for path
+            secrets: |
+              /nomad/creds/actions-job-deployer secret_id | NOMAD_TOKEN ;
+
+      - name: Deploy ave
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run main.yml --ref master
+          NOMAD_TOKEN: ${{ steps.vault-get-nomad-token.outputs.NOMAD_TOKEN }}
+        run: |
+          nix-nomad run ave
