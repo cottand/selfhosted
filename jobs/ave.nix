@@ -1,6 +1,6 @@
 { util, time, defaults, ... }:
 let
-  version = "b36abc7";
+  version = "d7208b2";
   image = "ghcr.io/cottand/ave:${version}";
   domain = "ave.dcotta.com";
   port = 5955;
