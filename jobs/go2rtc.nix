@@ -30,6 +30,8 @@ let
       api = 9997;
       metrics = 9998;
     };
+    # mediamtx path -> go2rtc API service it pulls the stream from
+    paths = { tall = "${name}-tall-api"; short = "${name}-short-api"; };
   };
 
   # plain service outside of the mesh, so WebRTC peers can reach go2rtc directly
@@ -160,36 +162,12 @@ in
         connect.sidecarTask.resources = sidecarResources;
         port = toString ports.web;
         checks = [ ];
-        tags =
-          let
-            fishRouter = "${name}-fish-dcotta-com-public";
-            redirectMiddleware = "${fishRouter}-redirect";
-          in
-          [
-            "traefik.enable=true"
-            "traefik.consulcatalog.connect=true"
-            "traefik.http.routers.${name}-web.entrypoints=web,websecure"
-            "traefik.http.routers.${name}-web.tls=true"
-
-
-            # only match rtc stream for webcam
-            (
-              "traefik.http.routers.${fishRouter}.rule=Host(`fish.dcotta.com`) || Host(`fish.dcotta.com`) && (" +
-              "   (Query(`src`, `webcam`) && PathPrefix(`/stream.html`))" +
-              "|| (Query(`src`, `webcam`) && PathPrefix(`/api/ws`)     )" +
-              "||  PathPrefix(`/video-stream.js`)" +
-              "||  PathPrefix(`/video-rtc.js`)" +
-              ")"
-            )
-            "traefik.http.routers.${fishRouter}.entrypoints=web, web_public, websecure, websecure_public, cloudflared"
-            "traefik.http.routers.${fishRouter}.tls=true"
-            "traefik.http.routers.${fishRouter}.middlewares=${redirectMiddleware}"
-
-            # redirect fish.dcotta.com -> fish.dcotta.com/stream.html?src=webcam
-            "traefik.http.middlewares.${redirectMiddleware}.redirectregex.regex=fish.dcotta.com/$"
-            "traefik.http.middlewares.${redirectMiddleware}.redirectregex.replacement=fish.dcotta.com/stream.html?src=webcam"
-            "traefik.http.middlewares.${redirectMiddleware}.redirectregex.permanent=true"
-          ];
+        tags = [
+          "traefik.enable=true"
+          "traefik.consulcatalog.connect=true"
+          "traefik.http.routers.${name}-web.entrypoints=web,websecure"
+          "traefik.http.routers.${name}-web.tls=true"
+        ];
       };
 
       # traefik struggles to http proxy
@@ -300,12 +278,27 @@ in
       service."mediamtx-hls" = {
         port = "hls";
         checks = [ ];
-        tags = [
-          "traefik.enable=true"
-          "traefik.consulcatalog.connect=false"
-          "traefik.http.routers.mediamtx-hls.entrypoints=web,websecure"
-          "traefik.http.routers.mediamtx-hls.tls=true"
-        ];
+        tags =
+          let
+            fishRouter = "mediamtx-fish-dcotta-com-public";
+            redirectMiddleware = "${fishRouter}-redirect";
+            pathRules = map (path: "PathPrefix(`/${path}`)") (builtins.attrNames mediamtx.paths);
+          in
+          [
+            "traefik.enable=true"
+            "traefik.consulcatalog.connect=false"
+            "traefik.http.routers.mediamtx-hls.entrypoints=web,websecure"
+            "traefik.http.routers.mediamtx-hls.tls=true"
+
+            "traefik.http.routers.${fishRouter}.rule=Host(`fish.dcotta.com`) && (${builtins.concatStringsSep " || " ([ "Path(`/`)" ] ++ pathRules)})"
+            "traefik.http.routers.${fishRouter}.entrypoints=web, web_public, websecure, websecure_public, cloudflared"
+            "traefik.http.routers.${fishRouter}.tls=true"
+            "traefik.http.routers.${fishRouter}.middlewares=${redirectMiddleware}"
+
+            # fish.dcotta.com/ -> fish.dcotta.com/tall/
+            "traefik.http.middlewares.${redirectMiddleware}.redirectregex.regex=^(https?://[^/]+)/$"
+            "traefik.http.middlewares.${redirectMiddleware}.redirectregex.replacement=$1/tall/"
+          ];
       };
 
       service."mediamtx-metrics" = rec {
@@ -347,7 +340,7 @@ in
             changeMode = "restart";
             data =
               let
-                services = { tall = "${name}-tall-api"; short = "${name}-short-api"; };
+                services = mediamtx.paths;
                 anyService = builtins.concatStringsSep " " (map (s: ''(service "${s}")'') (builtins.attrValues services));
                 # only rendered while go2rtc has a registered instance, so mediamtx starts without it
                 mkPath = path: service: ''
@@ -376,6 +369,9 @@ in
 
                 hls: yes
                 hlsAddress: :${toString mediamtx.ports.hls}
+                # HLS sessions are bound to the client IP, and requests reach us through
+                # traefik instances on different nodes, so take the IP from X-Forwarded-For
+                hlsTrustedProxies: [ 100.64.0.0/10, 172.26.64.0/20 ]
 
                 webrtc: yes
                 webrtcAddress: :${toString mediamtx.ports.webrtc}

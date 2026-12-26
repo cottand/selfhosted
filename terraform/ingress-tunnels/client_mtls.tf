@@ -13,7 +13,6 @@ locals {
   # and have a traefik host rule for `_.dcotta.com`.
   subdomains_requiring_client_mtls = toset([
     "papra",
-    "mealie",
     "immich",
     # "home",
     # "upload-slotcars",
@@ -47,7 +46,7 @@ resource "cloudflare_ruleset" "ingress-ruleset" {
     {
 
       description = "Client MTLS for safebucket (except for share paths)"
-      expression  = format( <<EOT
+      expression = format(<<EOT
        (http.host in { "files.dcotta.com" }
 and not cf.tls_client_auth.cert_verified
 and (
@@ -60,9 +59,9 @@ and (
   )
 )
         EOT
-        )
-      action      = "block"
-      ref         = "mtls_safebucket"
+      )
+      action = "block"
+      ref    = "mtls_safebucket"
     }
   ]
 }

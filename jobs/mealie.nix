@@ -1,6 +1,6 @@
 { util, time, defaults, ... }:
 let
-  version = "v3.28.0";
+  version = "v3.33.0";
   rcloneVersion = "1.75.1";
   litestreamVersion = "0.5.17";
   cpu = 200;

@@ -48,7 +48,12 @@ in
             config = util.mkEnvoyProxyConfig {
               otlpService = "proxy-ave";
               otlpUpstreamPort = otlpPort;
-              protocol = "http";
+              # /api/chats/:id/events (SSE) and the browser stream (WebSocket)
+              # stay open for as long as a page is; Envoy's default 15s
+              # request timeout would cut them
+              extra.local_request_timeout_ms = 0;
+              extra.local_idle_timeout_ms = 0;
+              extra.protocol = "http";
             };
           };
           sidecarTask.resources = sidecarResources;
